@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="A letter for Vihu">
+<meta property="og:description" content="Open it and play.">
+<title>Sorry, with love</title>
+<meta name="claude:search" content="A phone-friendly apology and love mini game. The player catches falling hearts, matches pairs of cards and stitches a broken heart to earn three stamps, then opens a letter asking to be forgiven. It looks like an airmail letter and works as a sorry or love surprise website.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Kalam:wght@400;700&display=swap">
+<style>
+/* Layout: one airmail letter card, three stamps on top as progress, one level at a time */
+:root{
+  --sky:#d7e7f7; --paper:#fffdfc; --ink:#1f2a55; --soft:#59648e;
+  --red:#d42b49; --blue:#2c5cc5; --blush:#ffe3e8;
+  --display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --hand:"Kalam","Bradley Hand",cursive;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--sky);color:var(--ink);font:500 17px/1.45 var(--display);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.wrap{max-width:472px;margin:0 auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.air{padding:9px;border-radius:14px;background:repeating-linear-gradient(135deg,var(--red) 0 14px,var(--paper) 14px 22px,var(--blue) 22px 36px,var(--paper) 36px 44px);box-shadow:0 14px 30px -18px rgba(31,42,85,.55)}
+.card{background:var(--paper);border-radius:8px;padding:18px 16px 22px;text-align:center;position:relative;overflow:hidden}
+
+.stamps{display:flex;justify-content:center;gap:12px;margin-bottom:14px}
+.stamp{width:66px;height:74px;border:3px dotted var(--soft);border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--soft);font-size:13px;line-height:1.1;transition:transform .35s}
+.stamp b{font-size:24px;line-height:1.1}
+.stamp.got{border-style:solid;border-color:var(--red);background:var(--blush);color:var(--red);transform:rotate(-6deg)}
+.stamp.got:nth-child(2){transform:rotate(4deg)}
+
+h1{font-size:40px;line-height:1.05;margin:8px 0;font-weight:800;text-wrap:balance}
+h2{font-size:28px;line-height:1.15;margin:0 0 4px;font-weight:800;text-wrap:balance}
+p{margin:6px 0}
+.hint{color:var(--soft);font-size:15px}
+.say{font:700 20px/1.35 var(--hand);color:var(--red);min-height:54px;display:flex;align-items:center;justify-content:center;margin:10px 0 0}
+
+button{font-family:var(--display);cursor:pointer;touch-action:manipulation}
+.btn{font-size:20px;font-weight:700;border:0;border-radius:999px;padding:11px 30px;background:var(--red);color:#fff;box-shadow:0 4px 0 #8e1830;margin-top:12px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8e1830}
+.btn.alt{background:var(--paper);color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+button:focus-visible,.dot:focus-visible circle{outline:3px solid var(--blue);outline-offset:3px;stroke:var(--blue);stroke-width:6}
+
+.envelope{width:210px;max-width:80%;margin:10px auto 6px;display:block}
+canvas{display:block;width:100%;height:380px;border-radius:10px;background:linear-gradient(#e9f2fc,#fff0f3);touch-action:none;margin-top:8px}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.tile{aspect-ratio:1;border-radius:12px;border:2px solid var(--blue);background:repeating-linear-gradient(45deg,#e3edfb 0 8px,#f4f8fe 8px 16px);font-size:38px;line-height:1;color:var(--blue);padding:0}
+.tile.open{background:var(--paper);border-color:var(--red)}
+.tile.done{background:var(--blush);border-color:var(--red)}
+
+#heart{width:100%;max-width:360px;display:block;margin:6px auto 0;touch-action:manipulation}
+.half{transition:transform .35s ease}
+.dot{cursor:pointer;outline:none}
+.dot circle{fill:var(--paper);stroke:var(--ink);stroke-width:3}
+.dot text{fill:var(--ink);font:800 17px var(--display);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.dot.next circle{animation:pulse .9s ease-in-out infinite alternate}
+.dot.sewn circle{fill:var(--ink)}
+.dot.sewn text{fill:#fff}
+@keyframes pulse{to{fill:#ffd84d;stroke-width:6}}
+
+.note{font:400 19px/1.55 var(--hand);text-align:left;margin:12px 0;padding:0 4px;white-space:pre-line}
+.sign{font:700 20px var(--hand);text-align:right;margin:0 4px}
+.answers{position:relative;height:170px;margin-top:10px}
+.answers .btn{position:absolute;margin:0;white-space:nowrap;transform:translateX(-50%)}
+#yes{left:50%;top:12px}
+#no{left:50%;top:92px;transition:left .25s,top .25s}
+.coupon{border:2px dashed var(--red);border-radius:12px;padding:10px 14px;margin-top:14px;text-align:left}
+.coupon ul{margin:4px 0 0;padding-left:20px}
+.fall{position:fixed;top:-30px;pointer-events:none;z-index:20;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dot.next circle{animation:none;fill:#ffd84d}.half,.stamp,#no{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<div class="air"><main class="card">
+
+  <div class="stamps" aria-label="Stamps collected">
+    <div class="stamp" id="s0"><b>♡</b>Catch</div>
+    <div class="stamp" id="s1"><b>♡</b>Match</div>
+    <div class="stamp" id="s2"><b>♡</b>Stitch</div>
+  </div>
+
+  <section id="intro">
+    <svg class="envelope" viewBox="0 0 220 150" aria-hidden="true">
+      <rect x="4" y="4" width="212" height="142" rx="10" fill="#fff" stroke="#1f2a55" stroke-width="4"/>
+      <path d="M6 142 L86 76 M214 142 L134 76" stroke="#1f2a55" stroke-width="3" fill="none"/>
+      <path d="M6 9 L110 94 L214 9" stroke="#1f2a55" stroke-width="4" fill="#ffe3e8" stroke-linejoin="round"/>
+      <circle cx="110" cy="90" r="24" fill="#d42b49"/>
+      <path d="M110 103 C90 90 96 76 104 78 Q109 79 110 84 Q111 79 116 78 C124 76 130 90 110 103Z" fill="#fff"/>
+    </svg>
+    <h1 id="hello">I'm sorry</h1>
+    <p>Your Bandar messed up. There is a letter for you inside, but you need 3 stamps to open it.</p>
+    <button class="btn" id="start">Play</button>
+  </section>
+
+  <section id="catch" hidden>
+    <h2>Catch my hearts</h2>
+    <p class="hint">Slide your finger left and right. Avoid the broken ones.</p>
+    <p><strong id="score">0 / 10</strong></p>
+    <canvas id="game" tabindex="0" aria-label="Catching game. Use left and right arrow keys or slide your finger."></canvas>
+    <p class="say" id="sorryLine" aria-live="polite"></p>
+    <button class="btn" id="toMatch" hidden>Take your stamp</button>
+  </section>
+
+  <section id="match" hidden>
+    <h2>Find the pairs</h2>
+    <p class="hint">Each pair hides something I love about you.</p>
+    <div class="grid" id="grid"></div>
+    <p class="say" id="loveLine" aria-live="polite"></p>
+    <button class="btn" id="toStitch" hidden>Take your stamp</button>
+  </section>
+
+  <section id="stitch" hidden>
+    <h2>Stitch my heart</h2>
+    <p class="hint">Tap the dots in order, from 1 to 7.</p>
+    <svg id="heart" viewBox="0 0 300 275" aria-label="A broken heart to stitch">
+      <path class="half" id="left" fill="#d42b49" d="M150 75 C128 30 32 30 30 108 C28 170 100 214 150 254 L138 218 160 188 138 154 162 122 140 96Z"/>
+      <path class="half" id="right" fill="#d42b49" d="M150 75 C172 30 268 30 270 108 C272 170 200 214 150 254 L138 218 160 188 138 154 162 122 140 96Z"/>
+      <polyline id="thread" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="11 6" stroke-linecap="round"/>
+      <g id="dots"></g>
+    </svg>
+    <p class="say" id="stitchLine" aria-live="polite"></p>
+    <button class="btn" id="toLetter" hidden>Open the letter</button>
+  </section>
+
+  <section id="letter" hidden>
+    <h2 id="dear">For you</h2>
+    <p class="note" id="body"></p>
+    <p class="sign" id="sign"></p>
+    <h2>Will you forgive me?</h2>
+    <div class="answers" id="answers">
+      <button class="btn" id="yes">Yes, I forgive you</button>
+      <button class="btn alt" id="no">Not yet</button>
+    </div>
+  </section>
+
+  <section id="happy" hidden>
+    <h1>Yay! Love you, Vihu</h1>
+    <p>You just made my whole day.</p>
+    <div class="coupon">
+      <strong>Your forgiveness gifts</strong>
+      <ul id="gifts"></ul>
+    </div>
+    <p class="say">Take a screenshot and send it to your Bandar ♥</p>
+    <button class="btn alt again">Play again</button>
+  </section>
+
+  <section id="later" hidden>
+    <h2>That's okay</h2>
+    <p class="say">Take your time. I'm still sorry, and I still love you.</p>
+    <button class="btn" id="changed">I forgive you now</button><br>
+    <button class="btn alt again">Play again</button>
+  </section>
+
+</main></div>
+</div>
+
+<script>
+/* ===== EDIT YOUR WORDS HERE ===== */
+const CONFIG = {
+  theirName: "Vihu",
+  yourName: "Bandar",
+  letter: "I know one sorry can't undo it. I got it wrong, and you didn't deserve that.\n\nI'm not asking you to forget. I'm asking for a chance to show you I can do better.\n\nThis silly Bandar loves you, on the easy days and the hard ones.",
+  sorry: ["I'm sorry.", "I should have listened.", "I never wanted to hurt you.", "I miss your smile.", "I will do better."],
+  love: ["I love the way you laugh.", "I love how much you care.", "I love our long talks.", "I even love your stubborn side.", "You make bad days smaller.", "You are my favourite person."],
+  gifts: ["One very long hug", "One dinner, my treat", "You pick the next movie"]
+};
+/* ===== END OF EDITABLE PART ===== */
+
+const $ = id => document.getElementById(id);
+const screens = ["intro","catch","match","stitch","letter","happy","later"];
+function show(name){ screens.forEach(s => $(s).hidden = s !== name); window.scrollTo(0,0); }
+function stamp(i){ const s = $("s"+i); s.classList.add("got"); s.querySelector("b").textContent = "♥︎"; }
+
+const them = CONFIG.theirName.trim(), me = CONFIG.yourName.trim();
+if (them) $("hello").textContent = "I'm sorry, " + them;
+$("dear").textContent = them ? "Dear " + them : "For you";
+$("body").textContent = CONFIG.letter;
+$("sign").textContent = me ? "Your " + me + " 🐒" : "Yours, always";
+CONFIG.gifts.forEach(g => { const li = document.createElement("li"); li.textContent = g; $("gifts").appendChild(li); });
+
+/* Level 1: catch */
+const cv = $("game"), cx = cv.getContext("2d");
+const GOAL = 10;
+let items, score, basketX, W, H, last, spawnIn, running = false;
+
+function sizeCanvas(){
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  W = r.width; H = r.height;
+  cv.width = W * d; cv.height = H * d;
+  cx.setTransform(d,0,0,d,0,0);
+  basketX = Math.min(Math.max(basketX ?? W/2, 40), W-40);
+}
+addEventListener("resize", () => { if (!$("catch").hidden) { sizeCanvas(); draw(); } });
+
+function heartPath(x,y,s){
+  cx.beginPath();
+  cx.moveTo(x, y+s*.9);
+  cx.bezierCurveTo(x-s*1.6, y-s*.2, x-s*.7, y-s*1.3, x, y-s*.45);
+  cx.bezierCurveTo(x+s*.7, y-s*1.3, x+s*1.6, y-s*.2, x, y+s*.9);
+  cx.closePath();
+}
+function draw(){
+  cx.clearRect(0,0,W,H);
+  items.forEach(it => {
+    heartPath(it.x, it.y, 17);
+    cx.fillStyle = it.bad ? "#6b7190" : "#d42b49"; cx.fill();
+    if (it.bad){
+      cx.strokeStyle = "#fff"; cx.lineWidth = 3; cx.beginPath();
+      cx.moveTo(it.x, it.y-8); cx.lineTo(it.x-5, it.y-1); cx.lineTo(it.x+4, it.y+5); cx.lineTo(it.x-1, it.y+15); cx.stroke();
+    }
+  });
+  const y = H-52;
+  cx.fillStyle = "#fff"; cx.strokeStyle = "#1f2a55"; cx.lineWidth = 3;
+  cx.fillRect(basketX-40, y, 80, 42); cx.strokeRect(basketX-40, y, 80, 42);
+  cx.beginPath(); cx.moveTo(basketX-40, y); cx.lineTo(basketX, y+24); cx.lineTo(basketX+40, y); cx.stroke();
+}
+function tick(now){
+  if (!running) return;
+  const dt = Math.min((now - last)/1000, .05); last = now;
+  spawnIn -= dt;
+  if (spawnIn <= 0){
+    spawnIn = .65;
+    items.push({ x: 26 + Math.random()*(W-52), y: -20, v: 140 + Math.random()*60, bad: Math.random() < .22 });
+  }
+  items = items.filter(it => {
+    it.y += it.v*dt;
+    if (it.y > H-60 && it.y < H-24 && Math.abs(it.x - basketX) < 50){
+      if (it.bad){ score = Math.max(0, score-1); $("sorryLine").textContent = "Ouch. That one still hurts."; }
+      else {
+        score++;
+        if (score % 2 === 0) $("sorryLine").textContent = CONFIG.sorry[(score/2 - 1) % CONFIG.sorry.length];
+      }
+      $("score").textContent = score + " / " + GOAL;
+      return false;
+    }
+    return it.y < H+30;
+  });
+  draw();
+  if (score >= GOAL){ running = false; stamp(0); $("toMatch").hidden = false; return; }
+  requestAnimationFrame(tick);
+}
+function startCatch(){
+  items = []; score = 0; spawnIn = .5; basketX = undefined;
+  show("catch"); sizeCanvas();
+  $("score").textContent = "0 / " + GOAL; $("sorryLine").textContent = ""; $("toMatch").hidden = true;
+  running = true; last = performance.now(); requestAnimationFrame(tick);
+}
+function moveTo(e){
+  const r = cv.getBoundingClientRect();
+  basketX = Math.min(Math.max(e.clientX - r.left, 40), W-40);
+}
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); moveTo(e); });
+cv.addEventListener("pointermove", moveTo);
+cv.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") basketX = Math.max(40, basketX-30);
+  else if (e.key === "ArrowRight") basketX = Math.min(W-40, basketX+30);
+  else return;
+  e.preventDefault();
+});
+
+/* Level 2: pairs */
+function startMatch(){
+  show("match");
+  const faces = ["🍫","🌹","☕","🎧","🧸","🐒"];
+  const deck = faces.concat(faces).map(f => [Math.random(), f]).sort((a,b) => a[0]-b[0]).map(p => p[1]);
+  let open = [], found = 0, busy = false;
+  $("grid").textContent = ""; $("loveLine").textContent = ""; $("toStitch").hidden = true;
+  deck.forEach((face, i) => {
+    const b = document.createElement("button");
+    b.className = "tile"; b.textContent = "♥︎"; b.dataset.face = face;
+    b.setAttribute("aria-label", "Hidden card " + (i+1));
+    b.onclick = () => {
+      if (busy || b.classList.contains("open") || b.classList.contains("done")) return;
+      b.classList.add("open"); b.textContent = face; b.setAttribute("aria-label", face);
+      open.push(b);
+      if (open.length < 2) return;
+      const [a, c] = open; open = [];
+      if (a.dataset.face === c.dataset.face){
+        a.classList.replace("open","done"); c.classList.replace("open","done");
+        $("loveLine").textContent = CONFIG.love[found % CONFIG.love.length];
+        if (++found === faces.length){ stamp(1); $("toStitch").hidden = false; }
+      } else {
+        busy = true;
+        setTimeout(() => {
+          [a,c].forEach(t => { t.classList.remove("open"); t.textContent = "♥︎"; t.setAttribute("aria-label","Hidden card"); });
+          busy = false;
+        }, 800);
+      }
+    };
+    $("grid").appendChild(b);
+  });
+}
+
+/* Level 3: stitch */
+const POINTS = [[118,88],[184,106],[112,130],[188,148],[116,172],[180,192],[134,216]];
+const WORDS = ["One stitch...", "Holding still...", "It's working.", "Halfway better.", "Almost there.", "One more!", "All fixed. You did that."];
+let sewn = 0;
+function gap(g){ $("left").style.transform = "translateX(" + (-g) + "px)"; $("right").style.transform = "translateX(" + g + "px)"; }
+function startStitch(){
+  show("stitch"); sewn = 0; gap(20);
+  $("thread").setAttribute("points",""); $("dots").textContent = ""; $("stitchLine").textContent = ""; $("toLetter").hidden = true;
+  const NS = "http://www.w3.org/2000/svg";
+  POINTS.forEach(([x,y], i) => {
+    const g = document.createElementNS(NS,"g"), c = document.createElementNS(NS,"circle"), t = document.createElementNS(NS,"text");
+    g.setAttribute("class", "dot" + (i === 0 ? " next" : ""));
+    g.setAttribute("tabindex","0"); g.setAttribute("role","button"); g.setAttribute("aria-label","Dot " + (i+1));
+    c.setAttribute("cx",x); c.setAttribute("cy",y); c.setAttribute("r",17);
+    t.setAttribute("x",x); t.setAttribute("y",y); t.textContent = i+1;
+    g.append(c,t);
+    const sew = () => {
+      if (i !== sewn) return;
+      sewn++;
+      g.setAttribute("class","dot sewn");
+      $("dots").children[sewn]?.classList.add("next");
+      $("thread").setAttribute("points", POINTS.slice(0,sewn).join(" "));
+      gap(20 * (1 - sewn/POINTS.length));
+      $("stitchLine").textContent = WORDS[sewn-1];
+      if (sewn === POINTS.length){ stamp(2); $("toLetter").hidden = false; }
+    };
+    g.addEventListener("click", sew);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); sew(); } });
+    $("dots").appendChild(g);
+  });
+}
+
+/* Ending */
+let dodges = 0;
+const PLEAS = ["Are you sure?", "Pretty please?", "One more chance?"];
+function openLetter(){
+  dodges = 0; show("letter");
+  const n = $("no"); n.textContent = "Not yet"; n.style.left = ""; n.style.top = "";
+}
+$("no").onclick = () => {
+  if (dodges >= PLEAS.length) { show("later"); return; }
+  const n = $("no"); n.textContent = PLEAS[dodges];
+  const spots = [["24%","112px"],["74%","70px"],["50%","118px"]];
+  [n.style.left, n.style.top] = spots[dodges];
+  dodges++;
+};
+function celebrate(){
+  show("happy");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (let i = 0; i < 40; i++){
+    const s = document.createElement("span");
+    s.className = "fall"; s.textContent = "♥︎";
+    s.style.left = Math.random()*96 + "vw";
+    s.style.color = ["#d42b49","#ff8fa3","#2c5cc5"][i%3];
+    s.style.fontSize = 16 + Math.random()*20 + "px";
+    s.style.animationDuration = 2.5 + Math.random()*2 + "s";
+    s.style.animationDelay = Math.random()*1.2 + "s";
+    s.addEventListener("animationend", () => s.remove());
+    document.body.appendChild(s);
+  }
+}
+
+$("start").onclick = startCatch;
+$("toMatch").onclick = startMatch;
+$("toStitch").onclick = startStitch;
+$("toLetter").onclick = openLetter;
+$("yes").onclick = celebrate;
+$("changed").onclick = celebrate;
+document.querySelectorAll(".again").forEach(b => b.onclick = () => {
+  [0,1,2].forEach(i => { $("s"+i).classList.remove("got"); $("s"+i).querySelector("b").textContent = "♡"; });
+  show("intro");
+});
+</script>
+</body>
+</html>
